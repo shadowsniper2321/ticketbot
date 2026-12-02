@@ -410,6 +410,9 @@ async def panel(interaction: discord.Interaction):
         "💳 **Billing** — payment questions\n"
         "📩 **Other** — anything else",
     )
+
+    embed.set_image(url="file:///C:/Users/Admin/Downloads/Cowboy%20Bebop%20Smoking%20GIF.gif")
+    
     embed.set_thumbnail(url=bot.user.display_avatar.url if bot.user else discord.Embed.Empty)
     await interaction.channel.send(embed=embed, view=TicketPanel())
     await interaction.response.send_message("Ticket panel posted.", ephemeral=True)
