@@ -455,19 +455,20 @@ async def panel(interaction: discord.Interaction):
     if not cfg.get("category_id") or not cfg.get("staff_role_id"):
         return await interaction.response.send_message("Run `/setup` first.", ephemeral=True)
     embed = discord.Embed(
-        title="📩 TABAHI | SUPPORT TICKETS",
+        title="TABAHI | Tickets 📩",
         description=(
-            "**How to Create a Ticket 💥**\n"
-            "▫️ Select a category from the dropdown\n"
-            "▫️ A private ticket will open automatically\n"
-            "▫️ Fill in the form properly\n"
-            "▫️ Attach proof or order details if available\n\n"
-            "*NOTE: Our staff may not be available 24/7. Please be patient while waiting for a response.*"
+            "**How to Create a Ticket: 💥**\n"
+            "▫️ Select a category from dropdown\n"
+            "▫️ A ticket will open automatically\n"
+            "▫️ Fill the form properly\n"
+            "▫️ Attach proofs if available\n\n"
+            "**NOTE:** *We do not work 24/7! Please be patient whilst awaiting a response.*"
         ),
         color=0xE32636,
     )
-    embed.set_footer(text="TABAHI MC • SUPPORT CENTER")    
-    embed.set_thumbnail(url=bot.user.display_avatar.url if bot.user else discord.Embed.Empty)
+    embed.set_footer(text="TABAHI MC • SUPPORT CENTER")
+    if bot.user:
+        embed.set_thumbnail(url=bot.user.display_avatar.url)
     await interaction.channel.send(embed=embed, view=TicketPanel())
     await interaction.response.send_message("Ticket panel posted.", ephemeral=True)
 
