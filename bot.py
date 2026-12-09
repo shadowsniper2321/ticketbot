@@ -100,7 +100,7 @@ class TicketIntakeModal(discord.ui.Modal):
             placeholder="Give us the details so our staff can help you",
             style=discord.TextStyle.paragraph,
             min_length=10,
-            max_length=1500,
+            max_length=1000,
         )
         self.proof = discord.ui.TextInput(
             label="Proof / Order ID (optional)",
