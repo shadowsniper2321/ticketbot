@@ -85,54 +85,53 @@ def base_embed(title: str, description: str) -> discord.Embed:
     return embed
 
 
-class TicketCategorySelect(discord.ui.Select):
-    def __init__(self):
-        options = [
-            discord.SelectOption(label="General Support", value="general", emoji="🎫",
-                                 description="Questions and general help"),
-            discord.SelectOption(label="Technical Support", value="technical", emoji="🛠️",
-                                 description="Report a technical issue"),
-            discord.SelectOption(label="Billing", value="billing", emoji="💳",
-                                 description="Payment or purchase questions"),
-            discord.SelectOption(label="Other", value="other", emoji="📩",
-                                 description="Anything else"),
-        ]
-        super().__init__(
-            placeholder="Choose a ticket category...",
-            min_values=1,
-            max_values=1,
-            options=options,
-            custom_id="tabahi:ticket_category",
+class TicketIntakeModal(discord.ui.Modal):
+    def __init__(self, category_key: str, category_label: str):
+        super().__init__(title=f"{category_label} Ticket Form", timeout=300)
+        self.category_key = category_key
+        self.category_label = category_label
+        self.subject = discord.ui.TextInput(
+            label="Subject",
+            placeholder="Briefly describe what you need help with",
+            max_length=100,
         )
+        self.details = discord.ui.TextInput(
+            label="Explain your issue",
+            placeholder="Give us the details so our staff can help you",
+            style=discord.TextStyle.paragraph,
+            min_length=10,
+            max_length=1500,
+        )
+        self.proof = discord.ui.TextInput(
+            label="Proof / Order ID (optional)",
+            placeholder="Paste a screenshot link, transaction ID, or leave blank",
+            required=False,
+            max_length=300,
+        )
+        self.add_item(self.subject)
+        self.add_item(self.details)
+        self.add_item(self.proof)
 
-    async def callback(self, interaction: discord.Interaction):
+    async def on_submit(self, interaction: discord.Interaction):
         if interaction.guild is None or not isinstance(interaction.user, discord.Member):
             return await interaction.response.send_message(
                 "Tickets can only be opened inside a server.", ephemeral=True
             )
 
         cfg = guild_config(interaction.guild.id)
-        if not cfg.get("category_id") or not cfg.get("staff_role_id"):
-            return await interaction.response.send_message(
-                "An administrator must run `/setup` before tickets can be opened.",
-                ephemeral=True,
-            )
-
-        category = interaction.guild.get_channel(int(cfg["category_id"]))
-        staff_role = interaction.guild.get_role(int(cfg["staff_role_id"]))
+        category = interaction.guild.get_channel(int(cfg.get("category_id", 0)))
+        staff_role = interaction.guild.get_role(int(cfg.get("staff_role_id", 0)))
         if not isinstance(category, discord.CategoryChannel) or staff_role is None:
             return await interaction.response.send_message(
-                "Ticket setup is incomplete. Ask an administrator to run `/setup` again.",
+                "Ticket setup is incomplete. Ask an administrator to run /setup again.",
                 ephemeral=True,
             )
 
-        # Avoid creating several open tickets for the same member.
         for channel in category.text_channels:
             owner_id, _ = parse_ticket_topic(channel.topic)
             if owner_id == interaction.user.id:
                 return await interaction.response.send_message(
-                    f"You already have an open ticket: {channel.mention}",
-                    ephemeral=True,
+                    f"You already have an open ticket: {channel.mention}", ephemeral=True
                 )
 
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -141,8 +140,7 @@ class TicketCategorySelect(discord.ui.Select):
             for character in interaction.user.name
         ).strip("-")[:18] or "member"
         channel_name = f"ticket-{safe_name}"
-        existing_names = {channel.name for channel in category.text_channels}
-        if channel_name in existing_names:
+        if any(ch.name == channel_name for ch in category.text_channels):
             channel_name = f"{channel_name}-{str(interaction.user.id)[-4:]}"
 
         overwrites = {
@@ -156,32 +154,31 @@ class TicketCategorySelect(discord.ui.Select):
                 manage_messages=True, attach_files=True, embed_links=True
             ),
         }
-        bot_member = interaction.guild.me
-        if bot_member:
-            overwrites[bot_member] = discord.PermissionOverwrite(
+        if interaction.guild.me:
+            overwrites[interaction.guild.me] = discord.PermissionOverwrite(
                 view_channel=True, send_messages=True, read_message_history=True,
                 manage_channels=True, attach_files=True, embed_links=True
             )
 
         try:
             channel = await interaction.guild.create_text_channel(
-                channel_name,
-                category=category,
-                overwrites=overwrites,
+                channel_name, category=category, overwrites=overwrites,
                 topic=update_ticket_topic(interaction.user.id),
                 reason=f"Ticket opened by {interaction.user}",
             )
             embed = base_embed(
-                f"🎫 {self.values[0].title()} Ticket",
-                f"Hello {interaction.user.mention}! Describe your issue below.\n"
-                "A staff member will help you as soon as possible.",
+                f"📩 {self.category_label}",
+                f"Hello {interaction.user.mention}! Our support team will help you soon.",
             )
+            embed.add_field(name="Subject", value=str(self.subject), inline=False)
+            embed.add_field(name="Issue Details", value=str(self.details), inline=False)
+            if str(self.proof).strip():
+                embed.add_field(name="Proof / Order ID", value=str(self.proof), inline=False)
             embed.add_field(name="Opened by", value=interaction.user.mention, inline=True)
-            embed.add_field(name="Category", value=self.values[0].title(), inline=True)
+            embed.add_field(name="Category", value=self.category_label, inline=True)
             await channel.send(
                 content=f"{interaction.user.mention} • {staff_role.mention}",
-                embed=embed,
-                view=TicketControls(),
+                embed=embed, view=TicketControls(),
                 allowed_mentions=discord.AllowedMentions(users=True, roles=True),
             )
             await interaction.followup.send(
@@ -189,15 +186,70 @@ class TicketCategorySelect(discord.ui.Select):
             )
         except discord.Forbidden:
             await interaction.followup.send(
-                "I don't have permission to create ticket channels. Check my role and permissions.",
+                "I cannot create the ticket. Check the bot role and channel permissions.",
                 ephemeral=True,
             )
         except discord.HTTPException:
             log.exception("Ticket creation failed")
             await interaction.followup.send(
-                "Ticket creation failed. Please try again or contact an administrator.",
+                "Ticket creation failed. Please try again later.", ephemeral=True
+            )
+
+
+class TicketCategorySelect(discord.ui.Select):
+    def __init__(self):
+        options = [
+            discord.SelectOption(label="General Support", value="general", emoji="📝",
+                                 description="Questions and general help"),
+            discord.SelectOption(label="Store Purchase", value="store", emoji="💰",
+                                 description="Ranks, shards and purchases"),
+            discord.SelectOption(label="Bug Report", value="bug", emoji="🐛",
+                                 description="Report a server or gameplay bug"),
+            discord.SelectOption(label="Appeal", value="appeal", emoji="🧯",
+                                 description="Submit a punishment appeal"),
+            discord.SelectOption(label="Staff Report", value="staff_report", emoji="🚫",
+                                 description="Report a staff-related issue"),
+            discord.SelectOption(label="Player Report", value="player_report", emoji="🎁",
+                                 description="Report a player with evidence"),
+        ]
+        super().__init__(
+            placeholder="📩 How Can We Help You?",
+            min_values=1,
+            max_values=1,
+            options=options,
+            custom_id="tabahi:ticket_category",
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.guild is None:
+            return await interaction.response.send_message(
+                "Tickets can only be opened inside a server.", ephemeral=True
+            )
+        cfg = guild_config(interaction.guild.id)
+        category = interaction.guild.get_channel(int(cfg.get("category_id", 0)))
+        staff_role = interaction.guild.get_role(int(cfg.get("staff_role_id", 0)))
+        if not isinstance(category, discord.CategoryChannel) or staff_role is None:
+            return await interaction.response.send_message(
+                "An administrator must run /setup before tickets can be opened.",
                 ephemeral=True,
             )
+        for channel in category.text_channels:
+            owner_id, _ = parse_ticket_topic(channel.topic)
+            if owner_id == interaction.user.id:
+                return await interaction.response.send_message(
+                    f"You already have an open ticket: {channel.mention}", ephemeral=True
+                )
+
+        labels = {
+            "general": "General Support",
+            "store": "Store Purchase",
+            "bug": "Bug Report",
+            "appeal": "Appeal",
+            "staff_report": "Staff Report",
+            "player_report": "Player Report",
+        }
+        key = self.values[0]
+        await interaction.response.send_modal(TicketIntakeModal(key, labels[key]))
 
 
 class TicketPanel(discord.ui.View):
@@ -402,14 +454,19 @@ async def panel(interaction: discord.Interaction):
     cfg = guild_config(interaction.guild.id)
     if not cfg.get("category_id") or not cfg.get("staff_role_id"):
         return await interaction.response.send_message("Run `/setup` first.", ephemeral=True)
-    embed = base_embed(
-        "🎫 TABAHI SUPPORT",
-        "Need help? Select a category below to create a private support ticket.\n\n"
-        "💜 **General Support** — questions and help\n"
-        "🛠️ **Technical Support** — technical issues\n"
-        "💳 **Billing** — payment questions\n"
-        "📩 **Other** — anything else",
-    )    
+    embed = discord.Embed(
+        title="📩 TABAHI | SUPPORT TICKETS",
+        description=(
+            "**How to Create a Ticket 💥**\n"
+            "▫️ Select a category from the dropdown\n"
+            "▫️ A private ticket will open automatically\n"
+            "▫️ Fill in the form properly\n"
+            "▫️ Attach proof or order details if available\n\n"
+            "*NOTE: Our staff may not be available 24/7. Please be patient while waiting for a response.*"
+        ),
+        color=0xE32636,
+    )
+    embed.set_footer(text="TABAHI MC • SUPPORT CENTER")    
     embed.set_thumbnail(url=bot.user.display_avatar.url if bot.user else discord.Embed.Empty)
     await interaction.channel.send(embed=embed, view=TicketPanel())
     await interaction.response.send_message("Ticket panel posted.", ephemeral=True)
