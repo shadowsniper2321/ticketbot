@@ -16,7 +16,8 @@ load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 DATA_FILE = Path("guild_config.json")
 BRAND = "TABAHI TICKET BOT"
-PURPLE = 0x8B5CF6
+TEAL = 0x14B8A6
+TICKET_BANNER_URL = os.getenv("TICKET_BANNER_URL", "").strip()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -80,7 +81,7 @@ def staff_member(member: discord.Member, cfg: dict) -> bool:
 
 
 def base_embed(title: str, description: str) -> discord.Embed:
-    embed = discord.Embed(title=title, description=description, color=PURPLE)
+    embed = discord.Embed(title=title, description=description, color=TEAL)
     embed.set_footer(text=BRAND)
     return embed
 
@@ -199,18 +200,16 @@ class TicketIntakeModal(discord.ui.Modal):
 class TicketCategorySelect(discord.ui.Select):
     def __init__(self):
         options = [
-            discord.SelectOption(label="General Support", value="general", emoji="📝",
-                                 description="Questions and general help"),
-            discord.SelectOption(label="Store Purchase", value="store", emoji="💰",
-                                 description="Ranks, shards and purchases"),
+            discord.SelectOption(label="Place Order", value="order", emoji="🛒",
+                                 description="Place an order for ranks, keys or shards"),
+            discord.SelectOption(label="General Support", value="general", emoji="📋",
+                                 description="General support and questions"),
             discord.SelectOption(label="Bug Report", value="bug", emoji="🐛",
-                                 description="Report a server or gameplay bug"),
-            discord.SelectOption(label="Appeal", value="appeal", emoji="🧯",
-                                 description="Submit a punishment appeal"),
-            discord.SelectOption(label="Staff Report", value="staff_report", emoji="🚫",
-                                 description="Report a staff-related issue"),
-            discord.SelectOption(label="Player Report", value="player_report", emoji="🎁",
-                                 description="Report a player with evidence"),
+                                 description="Report a bug or issue"),
+            discord.SelectOption(label="Partnership", value="partnership", emoji="🤝",
+                                 description="Partnership and collaboration inquiries"),
+            discord.SelectOption(label="Claim Rewards", value="rewards", emoji="🎁",
+                                 description="Get help claiming your rewards"),
         ]
         super().__init__(
             placeholder="📩 How Can We Help You?",
@@ -241,12 +240,11 @@ class TicketCategorySelect(discord.ui.Select):
                 )
 
         labels = {
+            "order": "Place Order",
             "general": "General Support",
-            "store": "Store Purchase",
             "bug": "Bug Report",
-            "appeal": "Appeal",
-            "staff_report": "Staff Report",
-            "player_report": "Player Report",
+            "partnership": "Partnership",
+            "rewards": "Claim Rewards",
         }
         key = self.values[0]
         await interaction.response.send_modal(TicketIntakeModal(key, labels[key]))
@@ -455,20 +453,22 @@ async def panel(interaction: discord.Interaction):
     if not cfg.get("category_id") or not cfg.get("staff_role_id"):
         return await interaction.response.send_message("Run `/setup` first.", ephemeral=True)
     embed = discord.Embed(
-        title="TABAHI | Tickets 📩",
+        title="🎫 Support Ticket System",
         description=(
-            "**How to Create a Ticket: 💥**\n"
-            "▫️ Select a category from dropdown\n"
-            "▫️ A ticket will open automatically\n"
-            "▫️ Fill the form properly\n"
-            "▫️ Attach proofs if available\n\n"
-            "**NOTE:** *We do not work 24/7! Please be patient whilst awaiting a response.*"
+            "Select a category from the menu below to open a ticket.\n\n"
+            "🛒 **Place Order** — `ᴘʟᴀᴄᴇ ᴀɴ ᴏʀᴅᴇʀ`\n"
+            "📋 **General Support** — `ɢᴇɴᴇʀᴀʟ ꜱᴜᴘᴘᴏʀᴛ & Qᴜᴇꜱᴛɪᴏɴꜱ`\n"
+            "🐛 **Bug Report** — `ʀᴇᴘᴏʀᴛ ᴀ ʙᴜɢ ᴏʀ ɪꜱꜱᴜᴇ`\n"
+            "🤝 **Partnership** — `ᴘᴀʀᴛɴᴇʀꜱʜɪᴘ & ᴄᴏʟʟᴀʙᴏʀᴀᴛɪᴏɴ ɪɴqᴜɪʀɪᴇꜱ`\n"
+            "🎁 **Claim Rewards** — `ɢᴇᴛ ʜᴇʟᴘ ᴄʟᴀɪᴍɪɴɢ ʏᴏᴜʀ ʀᴇᴡᴀʀᴅꜱ`\n\n"
+            "⚠️ **Note:** Making tickets for fun may result in a warning.\n"
+            "Our team usually responds within a few hours."
         ),
-        color=0xE32636,
+        color=TEAL,
     )
     embed.set_footer(text="TABAHI MC • SUPPORT CENTER")
-    if bot.user:
-        embed.set_thumbnail(url=bot.user.display_avatar.url)
+    if TICKET_BANNER_URL:
+        embed.set_image(url=TICKET_BANNER_URL)
     await interaction.channel.send(embed=embed, view=TicketPanel())
     await interaction.response.send_message("Ticket panel posted.", ephemeral=True)
 
