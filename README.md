@@ -5,7 +5,8 @@ An original Python Discord ticket bot with a black-and-purple support theme.
 ## Features
 
 - Slash-command setup for ticket category, staff role, transcript log channel and optional welcome channel
-- Ticket panel with category dropdown (General, Technical, Billing, Other)
+- Ticket panel with Place Order, General Support, Bug Report, Partnership and Claim Rewards categories
+- Black-and-teal support embed with optional animated GIF banner via `TICKET_BANNER_URL`
 - Private ticket channels
 - One open ticket per member in the configured ticket category
 - Staff claim button
@@ -40,7 +41,7 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env` and put your bot token after `DISCORD_TOKEN=`.
+Edit `.env` and put your bot token after `DISCORD_TOKEN=`. Set `TICKET_BANNER_URL` to a direct animated `.gif` URL if you want the ticket banner; leave it blank to show a text-only panel.
 
 Run:
 
